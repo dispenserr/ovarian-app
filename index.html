@@ -12,6 +12,7 @@
   <style>
     :root {
       --accent: #0A84FF;
+      --danger: #FF453A;
       --bg: #000000;
       --card: #1C1C1E;
       --glass: rgba(34, 34, 38, 0.86);
@@ -49,7 +50,6 @@
       padding-bottom: calc(96px + env(safe-area-inset-bottom));
     }
 
-    /* Auth Screen */
     .auth-screen {
       flex: 1; display: flex; flex-direction: column; justify-content: center;
       padding: 28px; gap: 16px;
@@ -79,10 +79,10 @@
     .btn-primary:disabled { opacity: 0.6; }
     .btn-text {
       border: none; background: transparent; color: var(--accent);
-      font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px;
+      font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px 10px;
     }
+    .btn-text.danger { color: var(--danger); }
 
-    /* Header */
     .header {
       display: flex; align-items: center; justify-content: space-between;
       padding: 14px 20px 10px; gap: 10px;
@@ -106,7 +106,6 @@
       padding: 7px; border-radius: 999px; cursor: pointer;
     }
 
-    /* Albums 2-col Grid */
     .albums-grid {
       display: grid; grid-template-columns: repeat(2, 1fr);
       gap: 16px; padding: 8px 20px 24px;
@@ -125,7 +124,6 @@
     }
     .album-sub { font-size: 13px; color: var(--muted); }
 
-    /* Photos 3-col Grid */
     .photos-grid {
       display: grid; grid-template-columns: repeat(3, 1fr);
       gap: 3px; padding: 4px 3px 24px;
@@ -142,7 +140,6 @@
       backdrop-filter: blur(8px);
     }
 
-    /* Floating FAB */
     .fab {
       position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom));
       display: inline-flex; align-items: center; gap: 7px;
@@ -152,13 +149,11 @@
       cursor: pointer; z-index: 15;
     }
 
-    /* Empty state */
     .empty {
       padding: 64px 32px; text-align: center; color: var(--muted);
       display: flex; flex-direction: column; align-items: center; gap: 10px;
     }
 
-    /* Full-Screen Photo + Comments Viewer */
     .viewer {
       position: fixed; inset: 0; z-index: 40;
       background: var(--bg); display: none; flex-direction: column;
@@ -181,19 +176,18 @@
 
     .comments-wrap { padding: 12px 20px; display: flex; flex-direction: column; gap: 14px; }
     .comment-item { display: flex; flex-direction: column; gap: 4px; }
-    .comment-bubble {
-      background: var(--card); border-radius: 14px; padding: 10px 13px;
-    }
+    .comment-bubble { background: var(--card); border-radius: 14px; padding: 10px 13px; }
     .comment-author { font-size: 13px; font-weight: 700; }
     .comment-body { font-size: 15px; margin-top: 2px; line-height: 1.35; word-break: break-word; }
     .comment-meta {
-      display: flex; align-items: center; gap: 12px;
+      display: flex; align-items: center; gap: 14px;
       padding: 2px 6px 0; font-size: 12px; color: var(--muted);
     }
     .reply-link {
       border: none; background: transparent; color: var(--accent);
       font-size: 12px; font-weight: 600; padding: 0; cursor: pointer;
     }
+    .reply-link.danger { color: var(--danger); }
     .replies-list {
       margin-left: 24px; padding-left: 12px;
       border-left: 2px solid var(--divider);
@@ -220,7 +214,6 @@
       padding: 10px 16px; cursor: pointer; flex-shrink: 0;
     }
 
-    /* Modal */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 60;
       display: none; align-items: center; justify-content: center; padding: 24px;
@@ -238,7 +231,7 @@
       position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%;
       transform: translateX(-50%); background: rgba(28,28,30,0.95); color: #fff;
       padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 500;
-      z-index: 90; display: none;
+      z-index: 90; display: none; max-width: 88vw; text-align: center;
     }
     .toast.show { display: block; }
   </style>
@@ -246,13 +239,15 @@
 <body>
   <div id="app"></div>
 
-  <!-- Photo Viewer -->
   <div class="viewer" id="viewer">
-    <div class="header" style="padding-bottom:8px;border-bottom:0.5px solid var(--divider)">
+    <div class="header" style="padding:10px 12px 8px 10px;border-bottom:0.5px solid var(--divider)">
       <button class="icon-btn" id="closeViewerBtn" style="color:var(--accent)">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
       </button>
       <h2 id="viewerTitle">Photo</h2>
+      <button class="icon-btn" id="deletePhotoBtn" style="color:var(--danger)" title="Delete photo">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+      </button>
     </div>
     <div class="viewer-scroll" id="viewerScroll">
       <img class="viewer-img" id="viewerImg" src="" alt="" />
@@ -274,7 +269,6 @@
     </div>
   </div>
 
-  <!-- Modal -->
   <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal-card" id="modalCard"></div>
   </div>
@@ -291,6 +285,7 @@
       photos: `<svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>`,
       plus: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`,
       back: `<svg width="24" height="24" viewBox="0 0 24 24" fill="#0A84FF"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>`,
+      trash: `<svg width="22" height="22" viewBox="0 0 24 24" fill="#FF453A"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>`,
       moon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>`,
       sun: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM4.22 5.64l1.42-1.42L7.76 6.3 6.34 7.72zM16.24 17.66l1.42-1.42 2.12 2.12-1.42 1.42zM1 11h3v2H1zm19 0h3v2h-3zM6.34 16.28l1.42-1.42-2.12 2.12-1.42-1.42zM17.66 7.76l-1.42-1.42 2.12-2.12 1.42 1.42z"/></svg>`,
       logout: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/></svg>`
@@ -303,13 +298,13 @@
     let isDark = localStorage.getItem('oa_dark') !== '0';
     let displayName = localStorage.getItem('oa_name') || '';
     let session = null;
-    let authMode = 'signin'; // signin | signup
+    let authMode = 'signin';
     let albums = [];
     let allPhotos = [];
     let commentCounts = {};
     let activeAlbum = null;
     let activePhoto = null;
-    let replyTo = null; // { id, author }
+    let replyTo = null;
 
     document.body.classList.toggle('light', !isDark);
 
@@ -329,12 +324,30 @@
       const t = document.getElementById('toast');
       t.textContent = msg; t.classList.add('show');
       clearTimeout(toast._t);
-      toast._t = setTimeout(() => t.classList.remove('show'), 2400);
+      toast._t = setTimeout(() => t.classList.remove('show'), 2600);
     }
 
     function openModal(html) { modalCard.innerHTML = html; modalBackdrop.classList.add('open'); }
     function closeModal() { modalBackdrop.classList.remove('open'); }
     modalBackdrop.onclick = (e) => { if (e.target === modalBackdrop) closeModal(); };
+
+    function confirmAction(title, message, onConfirm) {
+      openModal(`
+        <h3>${esc(title)}</h3>
+        <div style="color:var(--muted);font-size:15px">${esc(message)}</div>
+        <div class="modal-actions">
+          <button class="btn-text" style="color:var(--muted)" id="cCancel">Cancel</button>
+          <button class="btn-text danger" id="cYes">Delete</button>
+        </div>`);
+      document.getElementById('cCancel').onclick = closeModal;
+      document.getElementById('cYes').onclick = async () => { closeModal(); await onConfirm(); };
+    }
+
+    function storagePathFromUrl(url) {
+      const marker = '/storage/v1/object/public/photos/';
+      const idx = String(url || '').indexOf(marker);
+      return idx >= 0 ? decodeURIComponent(url.slice(idx + marker.length)) : null;
+    }
 
     async function compressImage(file) {
       return new Promise((resolve) => {
@@ -375,10 +388,7 @@
           </div>
         </div>`;
 
-      document.getElementById('authToggle').onclick = () => {
-        authMode = authMode === 'signin' ? 'signup' : 'signin';
-        renderAuth();
-      };
+      document.getElementById('authToggle').onclick = () => { authMode = authMode === 'signin' ? 'signup' : 'signin'; renderAuth(); };
       document.getElementById('authSubmit').onclick = async () => {
         const name = document.getElementById('authName').value.trim();
         const email = document.getElementById('authEmail').value.trim();
@@ -394,10 +404,7 @@
         if (res.error) return toast(res.error.message);
         if (!res.data.session) return toast('Account created! Check email or sign in.');
         session = res.data.session;
-        if (!displayName) {
-          displayName = email.split('@')[0];
-          localStorage.setItem('oa_name', displayName);
-        }
+        if (!displayName) { displayName = email.split('@')[0]; localStorage.setItem('oa_name', displayName); }
         await loadLibrary();
       };
     }
@@ -413,6 +420,7 @@
       allPhotos = pRes.data || [];
       commentCounts = {};
       (cRes.data || []).forEach((c) => { commentCounts[c.photo_id] = (commentCounts[c.photo_id] || 0) + 1; });
+      if (activeAlbum && !albums.some((a) => a.id === activeAlbum.id)) activeAlbum = null;
       if (activeAlbum) renderAlbumView();
       else renderAlbumsHome();
     }
@@ -434,9 +442,7 @@
         isDark = !isDark; localStorage.setItem('oa_dark', isDark ? '1' : '0');
         document.body.classList.toggle('light', !isDark); renderAlbumsHome();
       };
-      document.getElementById('logoutBtn').onclick = async () => {
-        await sb.auth.signOut(); session = null; renderAuth();
-      };
+      document.getElementById('logoutBtn').onclick = async () => { await sb.auth.signOut(); session = null; renderAuth(); };
       document.getElementById('newAlbumBtn').onclick = () => {
         openModal(`
           <h3>New Album</h3>
@@ -480,15 +486,31 @@
     function renderAlbumView() {
       const pics = allPhotos.filter((p) => p.album_id === activeAlbum.id);
       app.innerHTML = `
-        <div class="header" style="padding-left:10px">
+        <div class="header" style="padding-left:10px;padding-right:12px">
           <button class="icon-btn" id="backHomeBtn">${I.back}</button>
           <h2>${esc(activeAlbum.title)}</h2>
+          <button class="icon-btn" id="deleteAlbumBtn" title="Delete album">${I.trash}</button>
         </div>
         <div class="scroll" id="albumScroll"></div>
         <button class="fab" id="addPhotosBtn">${I.plus} Add Pics</button>`;
 
       document.getElementById('backHomeBtn').onclick = () => renderAlbumsHome();
       document.getElementById('addPhotosBtn').onclick = () => document.getElementById('photoPicker').click();
+      document.getElementById('deleteAlbumBtn').onclick = () => {
+        confirmAction(
+          'Delete Album?',
+          `This permanently deletes "${activeAlbum.title}" and all ${pics.length} photo(s) inside it.`,
+          async () => {
+            const paths = pics.map((p) => storagePathFromUrl(p.image_url)).filter(Boolean);
+            if (paths.length) await sb.storage.from('photos').remove(paths);
+            const { error } = await sb.from('albums').delete().eq('id', activeAlbum.id);
+            if (error) return toast(error.message);
+            toast('Album deleted');
+            activeAlbum = null;
+            await loadLibrary();
+          }
+        );
+      };
 
       const as = document.getElementById('albumScroll');
       if (!pics.length) {
@@ -513,6 +535,7 @@
       e.target.value = '';
       if (!files.length || !activeAlbum) return;
       toast(`Uploading ${files.length} photo${files.length > 1 ? 's' : ''}…`);
+      let ok = 0;
       for (const file of files) {
         const compressed = await compressImage(file);
         const path = `${activeAlbum.id}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
@@ -525,9 +548,10 @@
           caption: '',
           uploaded_by: displayName || 'Anonymous'
         });
-        if (ins.error) toast(ins.error.message);
+        if (ins.error) { toast(ins.error.message); continue; }
+        ok++;
       }
-      toast('Uploaded!');
+      if (ok > 0) toast(`Uploaded ${ok} photo${ok > 1 ? 's' : ''}!`);
       await loadLibrary();
     };
 
@@ -542,6 +566,21 @@
       document.getElementById('viewer').classList.add('open');
       await loadComments(photo.id);
     }
+
+    document.getElementById('deletePhotoBtn').onclick = () => {
+      if (!activePhoto) return;
+      confirmAction('Delete Photo?', 'This permanently removes the photo and its comments.', async () => {
+        const p = activePhoto;
+        const path = storagePathFromUrl(p.image_url);
+        if (path) await sb.storage.from('photos').remove([path]);
+        const { error } = await sb.from('photos').delete().eq('id', p.id);
+        if (error) return toast(error.message);
+        document.getElementById('viewer').classList.remove('open');
+        activePhoto = null;
+        toast('Photo deleted');
+        await loadLibrary();
+      });
+    };
 
     async function loadComments(photoId) {
       const wrap = document.getElementById('commentsWrap');
@@ -571,13 +610,21 @@
           </div>
           <div class="comment-meta">
             <span>${timeAgo(c.created_at)}</span>
-            <button class="reply-link">Reply</button>
+            <button class="reply-link rep-btn">Reply</button>
+            <button class="reply-link danger del-btn">Delete</button>
           </div>`;
-        item.querySelector('.reply-link').onclick = () => {
+        item.querySelector('.rep-btn').onclick = () => {
           replyTo = { id: c.id, author: c.author };
           document.getElementById('replyBannerText').textContent = `Replying to ${c.author}`;
           document.getElementById('replyBanner').classList.add('show');
           document.getElementById('commentInput').focus();
+        };
+        item.querySelector('.del-btn').onclick = () => {
+          confirmAction('Delete Comment?', 'This also removes any replies to it.', async () => {
+            const { error } = await sb.from('comments').delete().eq('id', c.id);
+            if (error) return toast(error.message);
+            await loadComments(photoId);
+          });
         };
 
         const reps = repliesByParent[c.id] || [];
@@ -591,7 +638,17 @@
                 <div class="comment-author">${esc(r.author)}</div>
                 <div class="comment-body">${esc(r.body)}</div>
               </div>
-              <div class="comment-meta"><span>${timeAgo(r.created_at)}</span></div>`;
+              <div class="comment-meta">
+                <span>${timeAgo(r.created_at)}</span>
+                <button class="reply-link danger del-rep-btn">Delete</button>
+              </div>`;
+            rb.querySelector('.del-rep-btn').onclick = () => {
+              confirmAction('Delete Reply?', 'Remove this reply?', async () => {
+                const { error } = await sb.from('comments').delete().eq('id', r.id);
+                if (error) return toast(error.message);
+                await loadComments(photoId);
+              });
+            };
             rList.appendChild(rb);
           });
           item.appendChild(rList);
@@ -626,7 +683,6 @@
       await loadComments(activePhoto.id);
     };
 
-    // Init
     (async () => {
       const { data } = await sb.auth.getSession();
       session = data.session;
