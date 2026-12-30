@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ovarian app" />
+  <meta name="theme-color" content="#000000" />
+  <title>Ovarian app</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --accent: #0A84FF;
+      --bg: #000000;
+      --card: #1C1C1E;
+      --glass: rgba(34, 34, 38, 0.86);
+      --text: #FFFFFF;
+      --muted: #8E8E93;
+      --divider: rgba(255, 255, 255, 0.12);
+      --reply-bg: rgba(255, 255, 255, 0.06);
+    }
+
+    body.light {
+      --bg: #F5F5F7;
+      --card: #FFFFFF;
+      --glass: rgba(255, 255, 255, 0.88);
+      --text: #111113;
+      --muted: #6E6E73;
+      --divider: rgba(0, 0, 0, 0.10);
+      --reply-bg: rgba(0, 0, 0, 0.04);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
+    }
+
+    #app {
+      display: flex; flex-direction: column; height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+    }
+
+    .scroll {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+    }
+
+    /* Auth Screen */
+    .auth-screen {
+      flex: 1; display: flex; flex-direction: column; justify-content: center;
+      padding: 28px; gap: 16px;
+    }
+    .auth-badge {
+      width: 68px; height: 68px; border-radius: 20px;
+      background: linear-gradient(135deg, #0A84FF, #5E5CE6);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 6px; box-shadow: 0 10px 30px rgba(10, 132, 255, 0.35);
+    }
+    .auth-card {
+      background: var(--card); border-radius: 22px; padding: 20px;
+      display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.28);
+    }
+    .input {
+      width: 100%; border: 1px solid var(--divider); border-radius: 12px;
+      background: transparent; color: var(--text); font-size: 16px;
+      padding: 12px 14px; outline: none;
+    }
+    .input::placeholder { color: var(--muted); }
+    .btn-primary {
+      width: 100%; border: none; border-radius: 999px;
+      background: var(--accent); color: #fff; font-size: 16px; font-weight: 600;
+      padding: 13px; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.6; }
+    .btn-text {
+      border: none; background: transparent; color: var(--accent);
+      font-size: 14px; font-weight: 600; cursor: pointer; padding: 6px;
+    }
+
+    /* Header */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px 10px; gap: 10px;
+    }
+    .header h1 {
+      margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.7px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .header h2 {
+      margin: 0; font-size: 22px; font-weight: 700; flex: 1;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .pill-actions {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: var(--card); border-radius: 999px; padding: 4px 6px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.18); flex-shrink: 0;
+    }
+    .icon-btn {
+      border: none; background: transparent; color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 7px; border-radius: 999px; cursor: pointer;
+    }
+
+    /* Albums 2-col Grid */
+    .albums-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr);
+      gap: 16px; padding: 8px 20px 24px;
+    }
+    .album-card { cursor: pointer; min-width: 0; }
+    .album-cover {
+      width: 100%; aspect-ratio: 1 / 1; border-radius: 16px;
+      overflow: hidden; background: var(--card);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+    }
+    .album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .album-title {
+      font-size: 16px; font-weight: 600; margin-top: 8px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .album-sub { font-size: 13px; color: var(--muted); }
+
+    /* Photos 3-col Grid */
+    .photos-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 3px; padding: 4px 3px 24px;
+    }
+    .photo-tile {
+      width: 100%; aspect-ratio: 1 / 1; overflow: hidden;
+      background: var(--card); cursor: pointer; position: relative;
+    }
+    .photo-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .comment-badge {
+      position: absolute; right: 6px; bottom: 6px;
+      background: rgba(0,0,0,0.62); color: #fff;
+      font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+      backdrop-filter: blur(8px);
+    }
+
+    /* Floating FAB */
+    .fab {
+      position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom));
+      display: inline-flex; align-items: center; gap: 7px;
+      border: none; border-radius: 999px; padding: 13px 20px;
+      background: var(--accent); color: #fff; font-size: 15px; font-weight: 600;
+      box-shadow: 0 10px 28px rgba(10, 132, 255, 0.42);
+      cursor: pointer; z-index: 15;
+    }
+
+    /* Empty state */
+    .empty {
+      padding: 64px 32px; text-align: center; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+
+    /* Full-Screen Photo + Comments Viewer */
+    .viewer {
+      position: fixed; inset: 0; z-index: 40;
+      background: var(--bg); display: none; flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+    }
+    .viewer.open { display: flex; }
+    .viewer-scroll {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding-bottom: 16px;
+    }
+    .viewer-img {
+      width: 100%; max-height: 56dvh; object-fit: contain;
+      background: #000; display: block;
+    }
+    .viewer-meta {
+      padding: 14px 20px 10px; border-bottom: 0.5px solid var(--divider);
+    }
+    .viewer-caption { font-size: 16px; font-weight: 500; margin-bottom: 4px; }
+    .viewer-by { font-size: 13px; color: var(--muted); }
+
+    .comments-wrap { padding: 12px 20px; display: flex; flex-direction: column; gap: 14px; }
+    .comment-item { display: flex; flex-direction: column; gap: 4px; }
+    .comment-bubble {
+      background: var(--card); border-radius: 14px; padding: 10px 13px;
+    }
+    .comment-author { font-size: 13px; font-weight: 700; }
+    .comment-body { font-size: 15px; margin-top: 2px; line-height: 1.35; word-break: break-word; }
+    .comment-meta {
+      display: flex; align-items: center; gap: 12px;
+      padding: 2px 6px 0; font-size: 12px; color: var(--muted);
+    }
+    .reply-link {
+      border: none; background: transparent; color: var(--accent);
+      font-size: 12px; font-weight: 600; padding: 0; cursor: pointer;
+    }
+    .replies-list {
+      margin-left: 24px; padding-left: 12px;
+      border-left: 2px solid var(--divider);
+      display: flex; flex-direction: column; gap: 8px; margin-top: 4px;
+    }
+    .replies-list .comment-bubble { background: var(--reply-bg); }
+
+    .comment-composer {
+      border-top: 0.5px solid var(--divider);
+      background: var(--glass);
+      backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .replying-banner {
+      display: none; align-items: center; justify-content: space-between;
+      font-size: 12px; color: var(--accent); font-weight: 600; padding: 0 4px;
+    }
+    .replying-banner.show { display: flex; }
+    .composer-row { display: flex; gap: 8px; align-items: center; }
+    .send-btn {
+      border: none; border-radius: 999px; background: var(--accent);
+      color: #fff; font-weight: 600; font-size: 14px;
+      padding: 10px 16px; cursor: pointer; flex-shrink: 0;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 60;
+      display: none; align-items: center; justify-content: center; padding: 24px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 340px; background: var(--card);
+      border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .modal-card h3 { margin: 0; font-size: 20px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    .toast {
+      position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%;
+      transform: translateX(-50%); background: rgba(28,28,30,0.95); color: #fff;
+      padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 500;
+      z-index: 90; display: none;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- Photo Viewer -->
+  <div class="viewer" id="viewer">
+    <div class="header" style="padding-bottom:8px;border-bottom:0.5px solid var(--divider)">
+      <button class="icon-btn" id="closeViewerBtn" style="color:var(--accent)">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+      </button>
+      <h2 id="viewerTitle">Photo</h2>
+    </div>
+    <div class="viewer-scroll" id="viewerScroll">
+      <img class="viewer-img" id="viewerImg" src="" alt="" />
+      <div class="viewer-meta">
+        <div class="viewer-caption" id="viewerCaption"></div>
+        <div class="viewer-by" id="viewerBy"></div>
+      </div>
+      <div class="comments-wrap" id="commentsWrap"></div>
+    </div>
+    <div class="comment-composer">
+      <div class="replying-banner" id="replyBanner">
+        <span id="replyBannerText"></span>
+        <button class="reply-link" id="cancelReplyBtn">Cancel</button>
+      </div>
+      <div class="composer-row">
+        <input class="input" id="commentInput" style="border-radius:999px;padding:10px 14px" placeholder="Add a comment…" />
+        <button class="send-btn" id="sendCommentBtn">Post</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-card" id="modalCard"></div>
+  </div>
+
+  <input id="photoPicker" type="file" accept="image/*" multiple hidden />
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://ogbncbimuzgeyzhlsmmi.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_iiJc4Wwx_eYBy-YBdTnDFw_jXYi3Yem';
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const I = {
+      photos: `<svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>`,
+      plus: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`,
+      back: `<svg width="24" height="24" viewBox="0 0 24 24" fill="#0A84FF"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>`,
+      moon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>`,
+      sun: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM4.22 5.64l1.42-1.42L7.76 6.3 6.34 7.72zM16.24 17.66l1.42-1.42 2.12 2.12-1.42 1.42zM1 11h3v2H1zm19 0h3v2h-3zM6.34 16.28l1.42-1.42-2.12 2.12-1.42-1.42zM17.66 7.76l-1.42-1.42 2.12-2.12 1.42 1.42z"/></svg>`,
+      logout: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/></svg>`
+    };
+
+    const app = document.getElementById('app');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalCard = document.getElementById('modalCard');
+
+    let isDark = localStorage.getItem('oa_dark') !== '0';
+    let displayName = localStorage.getItem('oa_name') || '';
+    let session = null;
+    let authMode = 'signin'; // signin | signup
+    let albums = [];
+    let allPhotos = [];
+    let commentCounts = {};
+    let activeAlbum = null;
+    let activePhoto = null;
+    let replyTo = null; // { id, author }
+
+    document.body.classList.toggle('light', !isDark);
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function timeAgo(iso) {
+      const sec = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+      if (sec < 60) return 'just now';
+      const min = Math.floor(sec / 60); if (min < 60) return `${min}m ago`;
+      const hr = Math.floor(min / 60); if (hr < 24) return `${hr}h ago`;
+      return `${Math.floor(hr / 24)}d ago`;
+    }
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => t.classList.remove('show'), 2400);
+    }
+
+    function openModal(html) { modalCard.innerHTML = html; modalBackdrop.classList.add('open'); }
+    function closeModal() { modalBackdrop.classList.remove('open'); }
+    modalBackdrop.onclick = (e) => { if (e.target === modalBackdrop) closeModal(); };
+
+    async function compressImage(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const max = 1400;
+          let w = img.width, h = img.height;
+          if (w > max || h > max) {
+            if (w > h) { h = Math.round(h * max / w); w = max; }
+            else { w = Math.round(w * max / h); h = max; }
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(url);
+          c.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.82);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
+    }
+
+    function renderAuth() {
+      app.innerHTML = `
+        <div class="auth-screen">
+          <div style="text-align:center">
+            <div class="auth-badge">${I.photos}</div>
+            <h1 style="margin:0;font-size:30px;letter-spacing:-0.6px">Ovarian app</h1>
+            <p style="margin:6px 0 0;color:var(--muted);font-size:15px">Shared private photo albums</p>
+          </div>
+          <div class="auth-card">
+            <input class="input" id="authName" placeholder="Your name (shown on photos & comments)" value="${esc(displayName)}" />
+            <input class="input" id="authEmail" type="email" placeholder="Email" autocomplete="email" />
+            <input class="input" id="authPass" type="password" placeholder="Password (6+ characters)" autocomplete="current-password" />
+            <button class="btn-primary" id="authSubmit">${authMode === 'signin' ? 'Sign In' : 'Create Account'}</button>
+            <button class="btn-text" id="authToggle">${authMode === 'signin' ? 'New here? Create an account' : 'Already have an account? Sign in'}</button>
+          </div>
+        </div>`;
+
+      document.getElementById('authToggle').onclick = () => {
+        authMode = authMode === 'signin' ? 'signup' : 'signin';
+        renderAuth();
+      };
+      document.getElementById('authSubmit').onclick = async () => {
+        const name = document.getElementById('authName').value.trim();
+        const email = document.getElementById('authEmail').value.trim();
+        const password = document.getElementById('authPass').value;
+        if (!email || !password) return toast('Enter email & password');
+        if (name) { displayName = name; localStorage.setItem('oa_name', name); }
+        const btn = document.getElementById('authSubmit');
+        btn.disabled = true;
+        const res = authMode === 'signin'
+          ? await sb.auth.signInWithPassword({ email, password })
+          : await sb.auth.signUp({ email, password });
+        btn.disabled = false;
+        if (res.error) return toast(res.error.message);
+        if (!res.data.session) return toast('Account created! Check email or sign in.');
+        session = res.data.session;
+        if (!displayName) {
+          displayName = email.split('@')[0];
+          localStorage.setItem('oa_name', displayName);
+        }
+        await loadLibrary();
+      };
+    }
+
+    async function loadLibrary() {
+      const [aRes, pRes, cRes] = await Promise.all([
+        sb.from('albums').select('*').order('created_at', { ascending: false }),
+        sb.from('photos').select('*').order('created_at', { ascending: false }),
+        sb.from('comments').select('photo_id')
+      ]);
+      if (aRes.error) toast(aRes.error.message);
+      albums = aRes.data || [];
+      allPhotos = pRes.data || [];
+      commentCounts = {};
+      (cRes.data || []).forEach((c) => { commentCounts[c.photo_id] = (commentCounts[c.photo_id] || 0) + 1; });
+      if (activeAlbum) renderAlbumView();
+      else renderAlbumsHome();
+    }
+
+    function renderAlbumsHome() {
+      activeAlbum = null;
+      app.innerHTML = `
+        <div class="header">
+          <h1>Ovarian app</h1>
+          <div class="pill-actions">
+            <button class="icon-btn" id="themeBtn">${isDark ? I.sun : I.moon}</button>
+            <button class="icon-btn" id="logoutBtn">${I.logout}</button>
+          </div>
+        </div>
+        <div class="scroll" id="homeScroll"></div>
+        <button class="fab" id="newAlbumBtn">${I.plus} New Album</button>`;
+
+      document.getElementById('themeBtn').onclick = () => {
+        isDark = !isDark; localStorage.setItem('oa_dark', isDark ? '1' : '0');
+        document.body.classList.toggle('light', !isDark); renderAlbumsHome();
+      };
+      document.getElementById('logoutBtn').onclick = async () => {
+        await sb.auth.signOut(); session = null; renderAuth();
+      };
+      document.getElementById('newAlbumBtn').onclick = () => {
+        openModal(`
+          <h3>New Album</h3>
+          <input class="input" id="albumTitleInput" placeholder="Album name (e.g. Weekend Trip)" />
+          <div class="modal-actions">
+            <button class="btn-text" style="color:var(--muted)" id="mCancel">Cancel</button>
+            <button class="btn-text" id="mCreate">Create</button>
+          </div>`);
+        document.getElementById('mCancel').onclick = closeModal;
+        document.getElementById('mCreate').onclick = async () => {
+          const title = document.getElementById('albumTitleInput').value.trim();
+          if (!title) return;
+          const { error } = await sb.from('albums').insert({ title, created_by: displayName || 'Anonymous' });
+          if (error) return toast(error.message);
+          closeModal(); toast('Album created'); await loadLibrary();
+        };
+      };
+
+      const hs = document.getElementById('homeScroll');
+      if (!albums.length) {
+        hs.innerHTML = `<div class="empty">${I.photos.replace('width="34" height="34"', 'width="52" height="52"').replace('#fff', 'var(--muted)')}<div style="color:var(--text);font-size:18px;font-weight:600">No Albums Yet</div><div>Tap <b>+ New Album</b> to create the first shared album.</div></div>`;
+        return;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'albums-grid';
+      albums.forEach((a) => {
+        const pics = allPhotos.filter((p) => p.album_id === a.id);
+        const card = document.createElement('div');
+        card.className = 'album-card';
+        card.innerHTML = `
+          <div class="album-cover">${pics.length ? `<img src="${esc(pics[0].image_url)}" loading="lazy" alt="">` : I.photos}</div>
+          <div class="album-title">${esc(a.title)}</div>
+          <div class="album-sub">${pics.length} photo${pics.length === 1 ? '' : 's'} • by ${esc(a.created_by)}</div>`;
+        card.onclick = () => { activeAlbum = a; renderAlbumView(); };
+        grid.appendChild(card);
+      });
+      hs.appendChild(grid);
+    }
+
+    function renderAlbumView() {
+      const pics = allPhotos.filter((p) => p.album_id === activeAlbum.id);
+      app.innerHTML = `
+        <div class="header" style="padding-left:10px">
+          <button class="icon-btn" id="backHomeBtn">${I.back}</button>
+          <h2>${esc(activeAlbum.title)}</h2>
+        </div>
+        <div class="scroll" id="albumScroll"></div>
+        <button class="fab" id="addPhotosBtn">${I.plus} Add Pics</button>`;
+
+      document.getElementById('backHomeBtn').onclick = () => renderAlbumsHome();
+      document.getElementById('addPhotosBtn').onclick = () => document.getElementById('photoPicker').click();
+
+      const as = document.getElementById('albumScroll');
+      if (!pics.length) {
+        as.innerHTML = `<div class="empty"><div style="color:var(--text);font-size:18px;font-weight:600">Empty Album</div><div>Tap <b>+ Add Pics</b> to upload photos.</div></div>`;
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = 'photos-grid';
+      pics.forEach((p) => {
+        const cnt = commentCounts[p.id] || 0;
+        const tile = document.createElement('div');
+        tile.className = 'photo-tile';
+        tile.innerHTML = `<img src="${esc(p.image_url)}" loading="lazy" alt="">${cnt ? `<div class="comment-badge">💬 ${cnt}</div>` : ''}`;
+        tile.onclick = () => openPhotoViewer(p);
+        grid.appendChild(tile);
+      });
+      as.appendChild(grid);
+    }
+
+    document.getElementById('photoPicker').onchange = async (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (!files.length || !activeAlbum) return;
+      toast(`Uploading ${files.length} photo${files.length > 1 ? 's' : ''}…`);
+      for (const file of files) {
+        const compressed = await compressImage(file);
+        const path = `${activeAlbum.id}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
+        const up = await sb.storage.from('photos').upload(path, compressed, { contentType: 'image/jpeg' });
+        if (up.error) { toast(up.error.message); continue; }
+        const { data: urlData } = sb.storage.from('photos').getPublicUrl(path);
+        const ins = await sb.from('photos').insert({
+          album_id: activeAlbum.id,
+          image_url: urlData.publicUrl,
+          caption: '',
+          uploaded_by: displayName || 'Anonymous'
+        });
+        if (ins.error) toast(ins.error.message);
+      }
+      toast('Uploaded!');
+      await loadLibrary();
+    };
+
+    async function openPhotoViewer(photo) {
+      activePhoto = photo;
+      replyTo = null;
+      document.getElementById('replyBanner').classList.remove('show');
+      document.getElementById('viewerImg').src = photo.image_url;
+      document.getElementById('viewerTitle').textContent = activeAlbum ? activeAlbum.title : 'Photo';
+      document.getElementById('viewerCaption').textContent = photo.caption || '';
+      document.getElementById('viewerBy').textContent = `Uploaded by ${photo.uploaded_by} • ${timeAgo(photo.created_at)}`;
+      document.getElementById('viewer').classList.add('open');
+      await loadComments(photo.id);
+    }
+
+    async function loadComments(photoId) {
+      const wrap = document.getElementById('commentsWrap');
+      wrap.innerHTML = `<div style="color:var(--muted);font-size:14px">Loading comments…</div>`;
+      const { data, error } = await sb.from('comments').select('*').eq('photo_id', photoId).order('created_at', { ascending: true });
+      if (error) { wrap.innerHTML = `<div style="color:var(--muted)">${esc(error.message)}</div>`; return; }
+
+      const all = data || [];
+      commentCounts[photoId] = all.length;
+      const top = all.filter((c) => !c.parent_id);
+      const repliesByParent = {};
+      all.filter((c) => c.parent_id).forEach((r) => { (repliesByParent[r.parent_id] ||= []).push(r); });
+
+      if (!top.length) {
+        wrap.innerHTML = `<div style="color:var(--muted);font-size:14px;text-align:center;padding:12px 0">No comments yet. Be the first!</div>`;
+        return;
+      }
+
+      wrap.innerHTML = '';
+      top.forEach((c) => {
+        const item = document.createElement('div');
+        item.className = 'comment-item';
+        item.innerHTML = `
+          <div class="comment-bubble">
+            <div class="comment-author">${esc(c.author)}</div>
+            <div class="comment-body">${esc(c.body)}</div>
+          </div>
+          <div class="comment-meta">
+            <span>${timeAgo(c.created_at)}</span>
+            <button class="reply-link">Reply</button>
+          </div>`;
+        item.querySelector('.reply-link').onclick = () => {
+          replyTo = { id: c.id, author: c.author };
+          document.getElementById('replyBannerText').textContent = `Replying to ${c.author}`;
+          document.getElementById('replyBanner').classList.add('show');
+          document.getElementById('commentInput').focus();
+        };
+
+        const reps = repliesByParent[c.id] || [];
+        if (reps.length) {
+          const rList = document.createElement('div');
+          rList.className = 'replies-list';
+          reps.forEach((r) => {
+            const rb = document.createElement('div');
+            rb.innerHTML = `
+              <div class="comment-bubble">
+                <div class="comment-author">${esc(r.author)}</div>
+                <div class="comment-body">${esc(r.body)}</div>
+              </div>
+              <div class="comment-meta"><span>${timeAgo(r.created_at)}</span></div>`;
+            rList.appendChild(rb);
+          });
+          item.appendChild(rList);
+        }
+        wrap.appendChild(item);
+      });
+    }
+
+    document.getElementById('closeViewerBtn').onclick = () => {
+      document.getElementById('viewer').classList.remove('open');
+      if (activeAlbum) renderAlbumView();
+    };
+    document.getElementById('cancelReplyBtn').onclick = () => {
+      replyTo = null;
+      document.getElementById('replyBanner').classList.remove('show');
+    };
+    document.getElementById('sendCommentBtn').onclick = async () => {
+      const inp = document.getElementById('commentInput');
+      const body = inp.value.trim();
+      if (!body || !activePhoto) return;
+      const payload = {
+        photo_id: activePhoto.id,
+        parent_id: replyTo ? replyTo.id : null,
+        author: displayName || 'Anonymous',
+        body
+      };
+      inp.value = '';
+      const { error } = await sb.from('comments').insert(payload);
+      if (error) return toast(error.message);
+      replyTo = null;
+      document.getElementById('replyBanner').classList.remove('show');
+      await loadComments(activePhoto.id);
+    };
+
+    // Init
+    (async () => {
+      const { data } = await sb.auth.getSession();
+      session = data.session;
+      if (session) await loadLibrary();
+      else renderAuth();
+    })();
+  </script>
+</body>
+</html>
